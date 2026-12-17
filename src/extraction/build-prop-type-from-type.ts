@@ -190,6 +190,16 @@ export function isOpaqueType(
   return isUnconstructible(type, typeChecker, location, properties);
 }
 
+/**
+ * Whether `symbol` is a member keyed by a symbol (`[Symbol.iterator]`) rather
+ * than a name. No form can type such a key, and the checker's name for it
+ * (`__@iterator@51`) carries an id that differs from one program to the next,
+ * so such members are left out of an object's properties.
+ */
+function isSymbolKeyed(symbol: ts.Symbol): boolean {
+  return (symbol.escapedName as string).startsWith("__@");
+}
+
 function symbolToPropDefinition(
   symbol: ts.Symbol,
   typeChecker: ts.TypeChecker,
@@ -345,7 +355,9 @@ function build(
 
   // Objects. Resolved once: used both to decide opacity (an all-method
   // interface) and, if not opaque, to expand into an object below.
-  const properties = typeChecker.getPropertiesOfType(type);
+  const properties = typeChecker
+    .getPropertiesOfType(type)
+    .filter(p => !isSymbolKeyed(p));
 
   // The property-count budget is a cheap length check, so it runs before the
   // opacity scan below: no point walking every property's call signatures to

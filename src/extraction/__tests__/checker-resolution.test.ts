@@ -276,6 +276,28 @@ export function run(id: UserId) {}`,
     });
   });
 
+  test("leaves out symbol-keyed members, which have no stable name", () => {
+    // The checker names `[Symbol.iterator]` `__@iterator@<id>`, with an id
+    // that differs from one program to the next. (`Partial<>` is resolved by
+    // the checker, not read from the declaration.)
+    const defs = extractParams(
+      {
+        "/proj/types.ts": `export interface Bag {
+  label: string
+  readonly [Symbol.toStringTag]: string
+  [Symbol.iterator](): Iterator<string>
+}`,
+        "/proj/prompt.ts": `import type { Bag } from './types'
+export function pack(bag: Partial<Bag>) {}`,
+      },
+      "/proj/prompt.ts",
+    );
+
+    expect(defs[0].type.kind).toBe("object");
+    if (defs[0].type.kind !== "object") return;
+    expect(defs[0].type.properties.map(p => p.name)).toEqual(["label"]);
+  });
+
   test("stops recursing on self-referential types", () => {
     const defs = extractParams(
       {
